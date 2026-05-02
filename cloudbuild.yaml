@@ -1,0 +1,52 @@
+# Google Cloud Build pipeline for utem-burp-extension.
+#
+# Builds the fat jar via the checked-in Gradle wrapper (8.7) and uploads
+# the artifact to GCS so we can distribute the extension without checking
+# binaries into git.
+#
+# Trigger: push to main (configure in GCP console / Cloud Build trigger).
+# Project: utem-487107.
+
+substitutions:
+  _RELEASE_BUCKET: "utem-487107-burp-extension-releases"
+  _ARTIFACT_NAME: "utem-burp-extension-0.1.0.jar"
+
+steps:
+  # 1. Build the fat jar via the project's own Gradle wrapper.
+  #    gradle:8.7.0-jdk17 matches gradle/wrapper/gradle-wrapper.properties.
+  - name: "gradle:8.7.0-jdk17"
+    id: "gradle-build"
+    entrypoint: "bash"
+    args:
+      - "-c"
+      - |
+        set -euo pipefail
+        chmod +x ./gradlew
+        ./gradlew --no-daemon clean test build
+        ls -la build/libs/
+
+  # 2. Upload jar to GCS release bucket, tagged by short SHA + a "latest" alias.
+  - name: "gcr.io/cloud-builders/gsutil"
+    id: "publish-jar"
+    entrypoint: "bash"
+    args:
+      - "-c"
+      - |
+        set -euo pipefail
+        SHORT_SHA="${SHORT_SHA:-local}"
+        gsutil cp build/libs/${_ARTIFACT_NAME} \
+          gs://${_RELEASE_BUCKET}/${SHORT_SHA}/${_ARTIFACT_NAME}
+        gsutil cp build/libs/${_ARTIFACT_NAME} \
+          gs://${_RELEASE_BUCKET}/latest/${_ARTIFACT_NAME}
+
+artifacts:
+  objects:
+    location: "gs://${_RELEASE_BUCKET}/builds/${SHORT_SHA}/"
+    paths:
+      - "build/libs/*.jar"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: "E2_HIGHCPU_8"
+
+timeout: "1200s"
