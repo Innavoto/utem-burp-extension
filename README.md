@@ -118,6 +118,29 @@ If the BE schema evolves, update `Models.kt` and re-run
 
 ---
 
+## References
+
+- [Burp Montoya API](https://github.com/portswigger/burp-extensions-montoya-api) — the extension interface used by this plugin (replaces legacy IBurpExtender)
+- [Creating Burp Extensions](https://portswigger.net/burp/documentation/desktop/extend-burp/extensions) — PortSwigger's official extension development guide
+- [BApp Store](https://portswigger.net/bappstore) — PortSwigger's curated extension marketplace (submission pending audit)
+- [PortSwigger GitHub](https://github.com/portswigger) — example extensions, API source, and community resources
+
+### BApp Store submission
+
+The extension targets the [BApp Store](https://portswigger.net/bappstore)
+for distribution. Submission requirements:
+
+1. **Montoya API only** — no legacy `IBurpExtender` (we use `BurpExtension`)
+2. **Single fat jar** — all dependencies shaded, Montoya `compileOnly`
+3. **No bundled Burp classes** — Montoya is provided at runtime
+4. **Metadata in jar manifest** — `Implementation-Title`, `Implementation-Version`, `Implementation-Vendor`
+5. **Functional description** for the BApp Store listing page
+6. **Source code link** (GitHub) for PortSwigger security review
+
+Current status: **built and tested locally**, pending BApp Store audit submission.
+
+---
+
 ## License
 
 Apache 2.0 — see `LICENSE`.

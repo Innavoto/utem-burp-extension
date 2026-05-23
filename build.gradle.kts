@@ -82,7 +82,7 @@ tasks.named<ShadowJar>("shadowJar") {
         attributes(
             "Implementation-Title" to "UTEM Burp Suite Extension",
             "Implementation-Version" to project.version,
-            "Implementation-Vendor" to "Innavoto Technologies",
+            "Implementation-Vendor" to "Innavoto India Pvt Ltd",
         )
     }
 }
