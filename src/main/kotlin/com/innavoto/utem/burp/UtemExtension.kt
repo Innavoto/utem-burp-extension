@@ -87,6 +87,16 @@ private class MontoyaLogger(api: MontoyaApi) : UtemLogger {
  * so the operator's PAT survives Burp restarts without us touching the
  * filesystem (and surviving project rotation since we use extensionData()
  * not project-scoped storage).
+ *
+ * **SC-013 — Token storage warning:**
+ * Burp's PersistedObject stores all values in plaintext inside the .burp
+ * project file (or Burp's preferences). There is no Burp API for encrypted
+ * storage. To avoid persisting the token on disk at all, set the
+ * `UTEM_API_TOKEN` environment variable before launching Burp. When the
+ * env var is present it takes precedence over any value saved in the
+ * project file.
+ *
+ * Do not share .burp project files — they may contain your UTEM API token.
  */
 class ExtensionSettings(private val store: PersistedObject) {
     var onChange: () -> Unit = {}
@@ -95,9 +105,37 @@ class ExtensionSettings(private val store: PersistedObject) {
         get() = store.getString(KEY_BASE_URL) ?: DEFAULT_BASE_URL
         set(value) { store.setString(KEY_BASE_URL, value); onChange() }
 
+    /**
+     * API token resolution order:
+     *   1. `UTEM_API_TOKEN` environment variable (preferred — never touches disk)
+     *   2. Burp PersistedObject (plaintext in the project file)
+     *
+     * The setter always writes to PersistedObject so the Settings UI works
+     * as expected. A log warning reminds the operator that the value is
+     * stored in plaintext.
+     */
     var apiToken: String?
-        get() = store.getString(KEY_API_TOKEN)
-        set(value) { store.setString(KEY_API_TOKEN, value); onChange() }
+        get() {
+            // Prefer env var — avoids plaintext persistence entirely
+            val envToken = System.getenv(ENV_API_TOKEN)
+            if (!envToken.isNullOrBlank()) return envToken
+            return store.getString(KEY_API_TOKEN)
+        }
+        set(value) {
+            store.setString(KEY_API_TOKEN, value)
+            if (!value.isNullOrBlank()) {
+                Log.warn(
+                    "API token saved to Burp project file (plaintext). " +
+                    "For better security, set the UTEM_API_TOKEN environment " +
+                    "variable and leave this field empty."
+                )
+            }
+            onChange()
+        }
+
+    /** True when the active token was sourced from the environment. */
+    val isTokenFromEnv: Boolean
+        get() = !System.getenv(ENV_API_TOKEN).isNullOrBlank()
 
     var defaultEngagementId: String?
         get() = store.getString(KEY_DEFAULT_ENGAGEMENT)
@@ -113,5 +151,8 @@ class ExtensionSettings(private val store: PersistedObject) {
         private const val KEY_API_TOKEN = "utem.api_token"
         private const val KEY_DEFAULT_ENGAGEMENT = "utem.default_engagement_id"
         private const val KEY_TENANT_ID = "utem.tenant_id"
+
+        /** Environment variable for token — avoids plaintext disk storage. */
+        const val ENV_API_TOKEN = "UTEM_API_TOKEN"
     }
 }
